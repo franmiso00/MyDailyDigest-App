@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  emailVerified     Boolean   @default(false)
+  verificationToken String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  preferences       Preferences?
+  sources           UserSource[]
+  topics            UserTopic[]
+  deliveryLogs      DeliveryLog[]
+}
+
+model Preferences {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  frequency     String   @default("weekly") // "daily" | "weekly"
+  deliveryHour  Int      @default(8)        // 0-23
+  deliveryDays  Int[]    @default([1, 3])   // Si weekly: [0=Dom, 1=Lun, ..., 6=Sab]
+  maxNews       Int      @default(10)       // Límite de noticias por envío
+  template      String   @default("minimalista") // "minimalista" | "magazine" | "resumen-ia"
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Source {
+  id          String   @id @default(uuid())
+  name        String
+  url         String   @unique
+  category    String   // "technology", "news", "business", etc.
+  logo        String?
+  isPredefined Boolean @default(true)
+  
+  users       UserSource[]
+  
+  createdAt   DateTime @default(now())
+}
+
+model UserSource {
+  userId    String
+  sourceId  String
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source    Source   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  
+  addedAt   DateTime @default(now())
+  
+  @@id([userId, sourceId])
+  @@index([userId])
+  @@index([sourceId])
+}
+
+model Topic {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  category    String   // Vertical: "technology", "business", "sports"
+  parent      String?  // Para jerarquía (null = categoría principal)
+  
+  users       UserTopic[]
+  
+  createdAt   DateTime @default(now())
+  
+  @@index([category])
+  @@index([parent])
+}
+
+model UserTopic {
+  userId    String
+  topicId   String
+  
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  
+  addedAt   DateTime @default(now())
+  
+  @@id([userId, topicId])
+  @@index([userId])
+  @@index([topicId])
+}
+
+model DeliveryLog {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  sentAt     DateTime @default(now())
+  status     String   // "success" | "failed"
+  itemsCount Int      // Cantidad de noticias enviadas
+  error      String?  // Mensaje de error si falló
+  
+  @@index([userId, sentAt])
+  @@index([sentAt])
+}
+

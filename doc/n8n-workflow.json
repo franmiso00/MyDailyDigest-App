@@ -1,0 +1,470 @@
+{
+    "name": "MyDailyDigest - Newsletter Delivery",
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "hours",
+                "minutesInterval": 60
+              }
+            ]
+          }
+        },
+        "name": "Cron Schedule",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1,
+        "position": [250, 300]
+      },
+      {
+        "parameters": {
+          "url": "={{$env.BACKEND_URL}}/api/n8n/users-due",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "options": {}
+        },
+        "name": "Get Users Due",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.1,
+        "position": [470, 300],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "1",
+            "name": "N8N Backend Auth"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "number": [
+              {
+                "value1": "={{$json.length}}",
+                "operation": "larger",
+                "value2": 0
+              }
+            ]
+          }
+        },
+        "name": "Check Users Exist",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 1,
+        "position": [690, 300]
+      },
+      {
+        "parameters": {},
+        "name": "Stop Workflow",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [910, 180]
+      },
+      {
+        "parameters": {
+          "batchSize": 1,
+          "options": {}
+        },
+        "name": "For Each User",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [910, 420]
+      },
+      {
+        "parameters": {
+          "url": "={{$env.BACKEND_URL}}/api/n8n/users/{{$json.userId}}/sources",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "options": {}
+        },
+        "name": "Get User Sources",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.1,
+        "position": [1130, 420],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "1",
+            "name": "N8N Backend Auth"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "batchSize": 1,
+          "options": {}
+        },
+        "name": "For Each Source",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [1350, 420]
+      },
+      {
+        "parameters": {
+          "url": "={{$json.url}}"
+        },
+        "name": "Fetch RSS Feed",
+        "type": "n8n-nodes-base.rssFeedRead",
+        "typeVersion": 1,
+        "position": [1570, 420]
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst sourceInfo = $('Get User Sources').first().json.sources.find(s => s.id === $json.id);\n\nreturn items.map(item => ({\n  json: {\n    title: item.json.title,\n    link: item.json.link,\n    description: item.json.description || item.json.content?.substring(0, 300) + '...',\n    fullContent: item.json.content || item.json.description,\n    pubDate: item.json.pubDate,\n    author: item.json.creator || sourceInfo.name,\n    sourceName: sourceInfo.name,\n    sourceCategory: sourceInfo.category,\n    categories: item.json.categories || []\n  }\n}));"
+        },
+        "name": "Parse RSS",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [1790, 420]
+      },
+      {
+        "parameters": {
+          "mode": "combine",
+          "combinationMode": "mergeByPosition",
+          "options": {}
+        },
+        "name": "Merge All Sources",
+        "type": "n8n-nodes-base.merge",
+        "typeVersion": 2.1,
+        "position": [2010, 420]
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst user = $('Get Users Due').first().json;\nconst now = new Date();\nconst cutoffHours = user.frequency === 'daily' ? 24 : 168;\n\nreturn items.filter(item => {\n  const pubDate = new Date(item.json.pubDate);\n  const hoursDiff = (now - pubDate) / (1000 * 60 * 60);\n  return hoursDiff <= cutoffHours;\n}).map(item => ({ json: item.json }));"
+        },
+        "name": "Filter by Date",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [2230, 420]
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst user = $('Get Users Due').first().json;\n\nconst articlesForAI = items.map((item, index) => ({\n  id: index,\n  title: item.json.title,\n  description: item.json.description,\n  categories: item.json.categories.join(', ')\n}));\n\nreturn [{\n  json: {\n    articles: articlesForAI,\n    userTopics: user.topics,\n    originalItems: items.map(i => i.json)\n  }\n}];"
+        },
+        "name": "Prepare for AI",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [2450, 420]
+      },
+      {
+        "parameters": {
+          "model": "gpt-4o-mini",
+          "messages": {
+            "values": [
+              {
+                "role": "system",
+                "content": "Eres un asistente que filtra noticias según los intereses del usuario. Devuelve SOLO un array JSON con los IDs de los artículos relevantes."
+              },
+              {
+                "role": "user",
+                "content": "={{`Tópicos de interés del usuario: ${$json.userTopics.join(', ')}\\n\\nArtículos disponibles:\\n${JSON.stringify($json.articles, null, 2)}\\n\\nDevuelve un array JSON con los IDs de los artículos que coincidan con estos tópicos. Formato: [0, 2, 5, ...]`}}"
+              }
+            ]
+          },
+          "options": {
+            "temperature": 0.3,
+            "maxTokens": 500
+          }
+        },
+        "name": "AI Topic Filter",
+        "type": "@n8n/n8n-nodes-langchain.openAi",
+        "typeVersion": 1,
+        "position": [2670, 420],
+        "credentials": {
+          "openAiApi": {
+            "id": "2",
+            "name": "OpenAI API"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const aiResponse = $json.choices[0].message.content;\nconst relevantIds = JSON.parse(aiResponse.match(/\\[[\\d,\\s]+\\]/)[0]);\nconst originalItems = $('Prepare for AI').first().json.originalItems;\n\nreturn relevantIds.map(id => ({\n  json: originalItems[id]\n}));"
+        },
+        "name": "Apply AI Filter",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [2890, 420]
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst user = $('Get Users Due').first().json;\n\nconst sorted = items.sort((a, b) => \n  new Date(b.json.pubDate) - new Date(a.json.pubDate)\n);\n\nreturn sorted.slice(0, user.max_news).map(item => ({ json: item.json }));"
+        },
+        "name": "Apply News Limit",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [3110, 420]
+      },
+      {
+        "parameters": {
+          "jsCode": "// COMPLETE HTML TEMPLATE BUILDER\nconst items = $input.all();\nconst user = $('Get Users Due').first().json;\n\nfunction buildMinimalistTemplate(data) {\n  const newsItems = data.items.map(item => `\n    <div style=\"margin-bottom: 32px; padding-bottom: 32px; border-bottom: 1px solid #E9ECEF;\">\n      <h2 style=\"margin: 0 0 8px 0; font-size: 20px; font-weight: 600; color: #212529;\">\n        <a href=\"${item.link}\" style=\"color: #2C5AA0; text-decoration: none;\">${item.title}</a>\n      </h2>\n      <p style=\"margin: 0 0 8px 0; font-size: 14px; color: #6C757D;\">\n        ${item.sourceName} · ${new Date(item.pubDate).toLocaleDateString('es-ES')}\n      </p>\n      <p style=\"margin: 0; font-size: 16px; line-height: 1.6; color: #212529;\">\n        ${item.description}\n      </p>\n      <a href=\"${item.link}\" style=\"display: inline-block; margin-top: 12px; color: #2C5AA0; text-decoration: none; font-weight: 600;\">\n        Leer más →\n      </a>\n    </div>\n  `).join('');\n\n  return `\n    <!DOCTYPE html>\n    <html lang=\"es\">\n    <head>\n      <meta charset=\"UTF-8\">\n      <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n      <title>Tu Daily Digest</title>\n    </head>\n    <body style=\"margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background-color: #F8F9FA;\">\n      <div style=\"max-width: 600px; margin: 0 auto; background-color: #FFFFFF;\">\n        <div style=\"padding: 32px 24px; background-color: #2C5AA0;\">\n          <h1 style=\"margin: 0; font-size: 28px; font-weight: 700; color: #FFFFFF;\">MyDailyDigest</h1>\n          <p style=\"margin: 8px 0 0 0; font-size: 14px; color: rgba(255, 255, 255, 0.9);\">\n            ${new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}\n          </p>\n        </div>\n        <div style=\"padding: 32px 24px;\">\n          <p style=\"margin: 0 0 24px 0; font-size: 16px; color: #6C757D;\">\n            Hola, aquí están tus ${data.items.length} noticias seleccionadas:\n          </p>\n          ${newsItems}\n        </div>\n        <div style=\"padding: 24px; background-color: #F8F9FA; border-top: 1px solid #E9ECEF;\">\n          <p style=\"margin: 0 0 8px 0; font-size: 14px; color: #6C757D; text-align: center;\">\n            Configurado para: ${data.userTopics.join(', ')}\n          </p>\n          <p style=\"margin: 0; font-size: 12px; color: #6C757D; text-align: center;\">\n            <a href=\"${data.settingsUrl}\" style=\"color: #2C5AA0; text-decoration: none;\">Modificar preferencias</a>\n          </p>\n        </div>\n      </div>\n    </body>\n    </html>\n  `;\n}\n\nconst html = buildMinimalistTemplate({\n  items: items.map(i => i.json),\n  userTopics: user.topics,\n  settingsUrl: `${process.env.FRONTEND_URL}/settings`,\n  unsubscribeUrl: `${process.env.FRONTEND_URL}/unsubscribe?token=${user.userId}`\n});\n\nreturn [{\n  json: {\n    to: user.email,\n    subject: `Tu Daily Digest - ${new Date().toLocaleDateString('es-ES', { month: 'long', day: 'numeric' })}`,\n    html: html,\n    userId: user.userId,\n    itemsCount: items.length\n  }\n}];"
+        },
+        "name": "Build HTML Email",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [3330, 420]
+      },
+      {
+        "parameters": {
+          "fromEmail": "noreply@mydailydigest.com",
+          "toEmail": "={{$json.to}}",
+          "subject": "={{$json.subject}}",
+          "emailType": "html",
+          "message": "={{$json.html}}",
+          "options": {}
+        },
+        "name": "Send Email",
+        "type": "n8n-nodes-base.sendGrid",
+        "typeVersion": 1,
+        "position": [3550, 420],
+        "credentials": {
+          "sendGridApi": {
+            "id": "3",
+            "name": "SendGrid API"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{$env.BACKEND_URL}}/api/n8n/log-delivery",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "userId",
+                "value": "={{$json.userId}}"
+              },
+              {
+                "name": "sentAt",
+                "value": "={{new Date().toISOString()}}"
+              },
+              {
+                "name": "status",
+                "value": "success"
+              },
+              {
+                "name": "itemsCount",
+                "value": "={{$json.itemsCount}}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "name": "Log Success",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.1,
+        "position": [3770, 420],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "1",
+            "name": "N8N Backend Auth"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Cron Schedule": {
+        "main": [
+          [
+            {
+              "node": "Get Users Due",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Users Due": {
+        "main": [
+          [
+            {
+              "node": "Check Users Exist",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Users Exist": {
+        "main": [
+          [
+            {
+              "node": "Stop Workflow",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "For Each User",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "For Each User": {
+        "main": [
+          [
+            {
+              "node": "Get User Sources",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get User Sources": {
+        "main": [
+          [
+            {
+              "node": "For Each Source",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "For Each Source": {
+        "main": [
+          [
+            {
+              "node": "Fetch RSS Feed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch RSS Feed": {
+        "main": [
+          [
+            {
+              "node": "Parse RSS",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Parse RSS": {
+        "main": [
+          [
+            {
+              "node": "Merge All Sources",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Merge All Sources": {
+        "main": [
+          [
+            {
+              "node": "Filter by Date",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Filter by Date": {
+        "main": [
+          [
+            {
+              "node": "Prepare for AI",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare for AI": {
+        "main": [
+          [
+            {
+              "node": "AI Topic Filter",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "AI Topic Filter": {
+        "main": [
+          [
+            {
+              "node": "Apply AI Filter",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Apply AI Filter": {
+        "main": [
+          [
+            {
+              "node": "Apply News Limit",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Apply News Limit": {
+        "main": [
+          [
+            {
+              "node": "Build HTML Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build HTML Email": {
+        "main": [
+          [
+            {
+              "node": "Send Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Email": {
+        "main": [
+          [
+            {
+              "node": "Log Success",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Log Success": {
+        "main": [
+          [
+            {
+              "node": "For Each User",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "tags": [],
+    "triggerCount": 1,
+    "updatedAt": "2026-01-03T00:00:00.000Z",
+    "versionId": "1"
+  }

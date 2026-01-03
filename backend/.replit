@@ -1,0 +1,16 @@
+run = "npm start"
+entrypoint = "server.js"
+
+[nix]
+channel = "stable-21_11"
+
+[env]
+NODE_ENV = "production"
+
+[packager]
+language = "nodejs"
+
+[packager.features]
+packageSearch = true
+guessImports = true
+
