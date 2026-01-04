@@ -11,7 +11,7 @@ import { ROUTES } from './constants/routes'
 
 // Lazy load pages for better performance
 import { lazy, Suspense } from 'react'
-import { Spinner } from './components/common'
+import { Spinner, ErrorBoundary } from './components/common'
 
 const OnboardingSources = lazy(() =>
   import('./pages/Onboarding/Sources').then((m) => ({ default: m.OnboardingSources }))
@@ -52,34 +52,35 @@ const LoadingFallback = () => (
 
 function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ConfigProvider>
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              duration: 4000,
-              style: {
-                background: '#fff',
-                color: '#212529',
-                border: '1px solid #E9ECEF',
-                borderRadius: '8px',
-              },
-              success: {
-                iconTheme: {
-                  primary: '#28A745',
-                  secondary: '#fff',
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <ConfigProvider>
+            <Toaster
+              position="top-right"
+              toastOptions={{
+                duration: 4000,
+                style: {
+                  background: '#fff',
+                  color: '#212529',
+                  border: '1px solid #E9ECEF',
+                  borderRadius: '8px',
                 },
-              },
-              error: {
-                iconTheme: {
-                  primary: '#DC3545',
-                  secondary: '#fff',
+                success: {
+                  iconTheme: {
+                    primary: '#28A745',
+                    secondary: '#fff',
+                  },
                 },
-              },
-            }}
-          />
-          <Routes>
+                error: {
+                  iconTheme: {
+                    primary: '#DC3545',
+                    secondary: '#fff',
+                  },
+                },
+              }}
+            />
+            <Routes>
             {/* Public routes */}
             <Route path={ROUTES.HOME} element={<Landing />} />
             <Route path={ROUTES.LOGIN} element={<Login />} />
@@ -181,6 +182,7 @@ function App() {
         </ConfigProvider>
       </AuthProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   )
 }
 

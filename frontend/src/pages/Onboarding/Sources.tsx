@@ -4,7 +4,7 @@ import { useConfig } from '../../hooks/useConfig'
 import { SourceSelector } from '../../components/features/SourceSelector'
 import { Button, Card, CardHeader, CardBody } from '../../components/common'
 import { ROUTES } from '../../constants/routes'
-import type { SourceCatalog } from '../../services/sources.service'
+import { sourcesService, type SourceCatalog } from '../../services/sources.service'
 import { Spinner } from '../../components/common'
 import toast from 'react-hot-toast'
 
@@ -16,21 +16,11 @@ export const OnboardingSources = () => {
 
   useEffect(() => {
     const loadCatalog = async () => {
-      // TEMPORAL: Catálogo mock para desarrollo sin backend
       try {
-        // const data = await sourcesService.getCatalog()
-        // setCatalog(data)
-        
-        // Catálogo mock para desarrollo
-        const mockCatalog: SourceCatalog[] = [
-          { id: 'elpais', name: 'El País', description: 'Noticias de España e internacionales', url: 'https://elpais.com/rss', category: 'General' },
-          { id: 'bbc', name: 'BBC News', description: 'Noticias internacionales', url: 'https://bbc.com/rss', category: 'General' },
-          { id: 'techcrunch', name: 'TechCrunch', description: 'Tecnología y startups', url: 'https://techcrunch.com/rss', category: 'Tecnología' },
-          { id: 'wired', name: 'Wired', description: 'Tecnología y cultura digital', url: 'https://wired.com/rss', category: 'Tecnología' },
-          { id: 'theverge', name: 'The Verge', description: 'Tecnología y ciencia', url: 'https://theverge.com/rss', category: 'Tecnología' },
-        ]
-        setCatalog(mockCatalog)
+        const response = await sourcesService.getCatalog()
+        setCatalog(response.sources)
       } catch (error) {
+        console.error('Error loading catalog:', error)
         toast.error('Error al cargar el catálogo de fuentes')
       } finally {
         setLoading(false)

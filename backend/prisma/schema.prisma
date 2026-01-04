@@ -12,10 +12,9 @@ datasource db {
 
 model User {
   id                String    @id @default(uuid())
+  clerkId           String    @unique
   email             String    @unique
-  password          String
-  emailVerified     Boolean   @default(false)
-  verificationToken String?
+  language          String    @default("es") // Código ISO 639-1: "es", "en", "fr", etc.
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   

@@ -34,8 +34,9 @@ const validateRSSValidation = [
   body('url').isURL().withMessage('URL inválida'),
 ];
 
-// Catálogo es público
+// Catálogo y sugerencias son públicos
 router.get('/catalog', sourcesController.getCatalog);
+router.get('/suggestions', sourcesController.getSuggestions);
 
 // Resto de rutas requieren autenticación
 router.use(apiLimiter);

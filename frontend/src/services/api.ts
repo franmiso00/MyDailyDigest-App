@@ -9,12 +9,43 @@ const api = axios.create({
   },
 })
 
-// Interceptor para añadir token
+// Función helper para obtener el token de Clerk
+// En Clerk v5+, usamos getClerkInstance() para acceder al token fuera de componentes React
+const getClerkToken = async (): Promise<string | null> => {
+  try {
+    // Importación dinámica para evitar problemas de carga circular
+    const { getClerkInstance } = await import('@clerk/clerk-react')
+    const clerk = getClerkInstance()
+    
+    if (!clerk) {
+      return null
+    }
+    
+    // Obtener la sesión actual
+    const session = clerk.session
+    if (!session) {
+      return null
+    }
+    
+    // Obtener el token de la sesión
+    const token = await session.getToken()
+    return token
+  } catch (error) {
+    // Silenciar errores si Clerk no está inicializado aún o no hay sesión activa
+    return null
+  }
+}
+
+// Interceptor para añadir token de Clerk
 api.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('token')
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`
+  async (config: InternalAxiosRequestConfig) => {
+    try {
+      const token = await getClerkToken()
+      if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`
+      }
+    } catch (error) {
+      console.error('Error getting Clerk token:', error)
     }
     return config
   },
@@ -28,7 +59,7 @@ api.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token')
+      // Clerk manejará la redirección automáticamente
       window.location.href = '/login'
     }
     return Promise.reject(error)

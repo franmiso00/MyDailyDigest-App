@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useConfig } from '../../hooks/useConfig'
+import { useAuth } from '../../hooks/useAuth'
 import { FrequencySelector } from '../../components/features/FrequencySelector'
 import { DaySelector } from '../../components/features/DaySelector'
 import { TimePicker } from '../../components/features/TimePicker'
 import { NewsLimitInput } from '../../components/features/NewsLimitInput'
 import type { TemplateType } from '../../components/features/TemplateSelector'
 import { TemplateSelector } from '../../components/features/TemplateSelector'
+import { LanguageSelector } from '../../components/features/LanguageSelector'
+import type { LanguageCode } from '../../services/user.service'
+import { userService } from '../../services/user.service'
 import { Button, Card, CardHeader, CardBody } from '../../components/common'
 import { ROUTES } from '../../constants/routes'
 import toast from 'react-hot-toast'
@@ -14,6 +18,7 @@ import toast from 'react-hot-toast'
 export const OnboardingDelivery = () => {
   const navigate = useNavigate()
   const { delivery, updateDelivery } = useConfig()
+  const { user, updateUser } = useAuth()
   const [frequency, setFrequency] = useState<'daily' | 'weekly'>(
     delivery?.frequency || 'weekly'
   )
@@ -23,6 +28,7 @@ export const OnboardingDelivery = () => {
   const [template, setTemplate] = useState<TemplateType>(
     (delivery?.template as TemplateType) || 'minimalist'
   )
+  const [language, setLanguage] = useState<LanguageCode>(user?.language || 'es')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleDayToggle = (day: number) => {
@@ -90,9 +96,19 @@ export const OnboardingDelivery = () => {
       //   }),
       //   topicsService.updateTopics(topics),
       //   deliveryService.updateConfig(deliveryConfig),
+      //   userService.updateProfile({ language }),
       // ])
 
       updateDelivery(deliveryConfig)
+      // Guardar idioma del usuario
+      try {
+        const updatedProfile = await userService.updateProfile({ language })
+        // Actualizar el usuario en el contexto
+        updateUser(updatedProfile)
+      } catch (error) {
+        console.error('Error al guardar idioma:', error)
+        // No bloqueamos el flujo si falla guardar el idioma
+      }
       toast.success('Configuración guardada exitosamente (modo desarrollo)')
       navigate(ROUTES.DASHBOARD)
     } catch (error: any) {
@@ -169,6 +185,16 @@ export const OnboardingDelivery = () => {
                 Plantilla
               </label>
               <TemplateSelector selected={template} onSelect={setTemplate} />
+            </div>
+
+            {/* Language */}
+            <div>
+              <LanguageSelector
+                value={language}
+                onChange={setLanguage}
+                label="Idioma"
+                helperText="El idioma en el que recibirás tu newsletter diario"
+              />
             </div>
 
             <div className="flex justify-between pt-6 border-t border-gray-100">

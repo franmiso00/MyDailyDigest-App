@@ -19,8 +19,9 @@ const updateTopicsValidation = [
     .withMessage('Cada topic debe ser un string no vacío'),
 ];
 
-// Lista completa puede ser pública o autenticada
+// Lista completa y sugerencias pueden ser públicas
 router.get('/', apiLimiter, topicsController.getTopics);
+router.get('/suggestions', apiLimiter, topicsController.getSuggestions);
 
 // Rutas de usuario requieren autenticación
 router.get('/user', auth, apiLimiter, topicsController.getUserTopics);

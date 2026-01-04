@@ -54,9 +54,18 @@ npm run lint
 Crea un archivo `.env` en la raíz del proyecto:
 
 ```env
+# Requerida: Clave pública de Clerk para autenticación
+# Obtén tu clave en: https://dashboard.clerk.com
+VITE_CLERK_PUBLISHABLE_KEY=pk_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# URL del backend API
 VITE_API_URL=http://localhost:3000/api
+
+# Entorno (opcional)
 VITE_ENV=development
 ```
+
+**Importante**: La variable `VITE_CLERK_PUBLISHABLE_KEY` es **requerida**. Sin ella, la aplicación no se iniciará correctamente.
 
 ## Características Implementadas
 

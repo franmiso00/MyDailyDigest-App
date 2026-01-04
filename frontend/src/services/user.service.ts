@@ -1,9 +1,12 @@
 import api from './api'
 
+export type LanguageCode = 'es' | 'en' | 'fr' | 'de' | 'it' | 'pt' | 'ca' | 'eu' | 'gl'
+
 export interface UserProfile {
   id: string
   email: string
   verified: boolean
+  language: LanguageCode
   createdAt: string
 }
 

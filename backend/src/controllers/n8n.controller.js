@@ -11,9 +11,10 @@ exports.getUsersDue = async (req, res) => {
     const currentDay = new Date().getUTCDay(); // 0=Dom, 1=Lun, ..., 6=Sab
 
     // Obtener todos los usuarios con preferencias
+    // Nota: No filtramos por emailVerified porque Clerk maneja la verificación de email
+    // Si un usuario está en la BD, significa que fue creado por Clerk y su email está verificado
     const users = await prisma.user.findMany({
       where: {
-        emailVerified: true,
         preferences: {
           isNot: null,
         },

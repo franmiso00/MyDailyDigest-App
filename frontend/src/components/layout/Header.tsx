@@ -1,10 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../hooks/useAuth'
 import { Button } from '../common/Button'
+import { useUser } from '@clerk/clerk-react'
 
 export const Header = () => {
-  const { user } = useAuth()
   const navigate = useNavigate()
+  // Usar Clerk directamente ya que está disponible globalmente
+  const { user } = useUser()
 
   return (
     <header className="bg-white border-b border-gray-100 sticky top-0 z-40">

@@ -3,8 +3,10 @@ import api from './api'
 export interface Topic {
   id: string
   name: string
-  parentId?: string
-  children?: Topic[]
+  slug: string
+  category: string
+  parent?: string | null
+  sourceCount?: number
 }
 
 export interface TopicTree {
@@ -17,18 +19,27 @@ export interface TopicTree {
 }
 
 export const topicsService = {
-  getTopics: async (): Promise<TopicTree> => {
-    const response = await api.get<TopicTree>('/topics')
-    return response.data
+  getTopics: async (): Promise<Topic[]> => {
+    const response = await api.get<{ topics: Topic[] }>('/topics')
+    return response.data.topics
   },
 
   getUserTopics: async (): Promise<string[]> => {
-    const response = await api.get<string[]>('/topics/user')
-    return response.data
+    const response = await api.get<{ topics: string[] }>('/topics/user')
+    return response.data.topics
   },
 
   updateTopics: async (topicIds: string[]): Promise<void> => {
     await api.put('/topics/user', { topics: topicIds })
+  },
+
+  getSuggestions: async (selectedSlugs: string[]): Promise<Topic[]> => {
+    const params = new URLSearchParams()
+    selectedSlugs.forEach((slug) => params.append('selected', slug))
+    const response = await api.get<{ suggestions: Topic[] }>(
+      `/topics/suggestions?${params.toString()}`
+    )
+    return response.data.suggestions
   },
 }
 

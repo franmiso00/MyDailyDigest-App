@@ -5,4 +5,5 @@ export { Modal } from './Modal'
 export { Checkbox } from './Checkbox'
 export { Radio } from './Radio'
 export { Spinner } from './Spinner'
+export { ErrorBoundary } from './ErrorBoundary'
 

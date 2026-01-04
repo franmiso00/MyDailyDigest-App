@@ -1,16 +1,19 @@
 require('dotenv').config();
 
 const requiredEnvVars = [
-  'JWT_SECRET',
+  'CLERK_SECRET_KEY',
   'DATABASE_URL',
   'N8N_API_KEY',
   'N8N_WEBHOOK_URL',
+  'N8N_TRANSACTIONAL_WEBHOOK_URL',
 ];
+
+// Variables opcionales pero recomendadas
+const recommendedEnvVars = ['CLERK_WEBHOOK_SECRET'];
 
 const optionalEnvVars = {
   PORT: 3000,
   NODE_ENV: 'development',
-  JWT_EXPIRES_IN: '7d',
   FRONTEND_URL: '*',
   RATE_LIMIT_WINDOW_MS: 900000,
   RATE_LIMIT_MAX_REQUESTS: 100,
@@ -37,19 +40,13 @@ Object.entries(optionalEnvVars).forEach(([key, defaultValue]) => {
 module.exports = {
   port: process.env.PORT,
   nodeEnv: process.env.NODE_ENV,
-  jwtSecret: process.env.JWT_SECRET,
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN,
+  clerkSecretKey: process.env.CLERK_SECRET_KEY,
+  clerkWebhookSecret: process.env.CLERK_WEBHOOK_SECRET,
   databaseUrl: process.env.DATABASE_URL,
   n8nApiKey: process.env.N8N_API_KEY,
   n8nWebhookUrl: process.env.N8N_WEBHOOK_URL,
+  n8nTransactionalWebhookUrl: process.env.N8N_TRANSACTIONAL_WEBHOOK_URL,
   frontendUrl: process.env.FRONTEND_URL,
-  smtp: {
-    host: process.env.SMTP_HOST,
-    port: process.env.SMTP_PORT,
-    user: process.env.SMTP_USER,
-    password: process.env.SMTP_PASSWORD,
-    fromEmail: process.env.FROM_EMAIL,
-  },
   rateLimit: {
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10),
     maxRequests: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10),

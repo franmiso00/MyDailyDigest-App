@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { TopicSelector } from '../../components/features/TopicSelector'
+import { topicsService } from '../../services/topics.service'
 import { Spinner } from '../../components/common'
 import toast from 'react-hot-toast'
 
@@ -9,12 +10,11 @@ export const SettingsTopics = () => {
 
   useEffect(() => {
     const loadTopics = async () => {
-      // TEMPORAL: Datos mock para desarrollo
       try {
-        // const data = await topicsService.getUserTopics()
-        const mockTopics = ['ai', 'web-dev', 'startups', 'cybersecurity']
-        setTopics(mockTopics)
+        const response = await topicsService.getUserTopics()
+        setTopics(response)
       } catch (error) {
+        console.error('Error loading topics:', error)
         toast.error('Error al cargar los tópicos')
       } finally {
         setLoading(false)
@@ -24,12 +24,12 @@ export const SettingsTopics = () => {
   }, [])
 
   const handleTopicsChange = async (newTopics: string[]) => {
-    // TEMPORAL: Guardado mock para desarrollo
     try {
-      // await topicsService.updateTopics(newTopics)
+      await topicsService.updateTopics(newTopics)
       setTopics(newTopics)
-      toast.success('Tópicos actualizados (modo desarrollo)')
+      toast.success('Tópicos actualizados')
     } catch (error) {
+      console.error('Error updating topics:', error)
       toast.error('Error al actualizar los tópicos')
     }
   }

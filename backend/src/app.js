@@ -11,6 +11,10 @@ app.use(cors({
   origin: config.frontendUrl === '*' ? '*' : config.frontendUrl,
   credentials: true,
 }));
+
+// Webhook de Clerk necesita body raw, así que lo manejamos antes del JSON parser
+app.use('/api/auth/webhooks/clerk', express.raw({ type: 'application/json' }));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

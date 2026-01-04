@@ -1,4 +1,5 @@
-import api from './api'
+// Tipos mantenidos para compatibilidad con AuthContext
+// La autenticación ahora se maneja completamente a través de Clerk
 
 export interface LoginCredentials {
   email: string
@@ -13,35 +14,5 @@ export interface RegisterData {
 
 export interface VerifyEmailData {
   token: string
-}
-
-export interface AuthResponse {
-  token: string
-  user: {
-    id: string
-    email: string
-    verified: boolean
-  }
-}
-
-export const authService = {
-  login: async (credentials: LoginCredentials) => {
-    const response = await api.post<AuthResponse>('/auth/login', credentials)
-    return response.data
-  },
-
-  register: async (userData: RegisterData) => {
-    const response = await api.post<AuthResponse>('/auth/register', userData)
-    return response.data
-  },
-
-  verifyEmail: async (data: VerifyEmailData) => {
-    const response = await api.post<AuthResponse>('/auth/verify', data)
-    return response.data
-  },
-
-  logout: async () => {
-    await api.post('/auth/logout')
-  },
 }
 

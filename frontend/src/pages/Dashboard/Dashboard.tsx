@@ -6,6 +6,9 @@ import { Card, CardHeader, CardBody, Spinner } from '../../components/common'
 import { ROUTES } from '../../constants/routes'
 import type { Source } from '../../services/sources.service'
 import type { DeliveryConfig } from '../../services/delivery.service'
+import { sourcesService } from '../../services/sources.service'
+import { topicsService } from '../../services/topics.service'
+import { deliveryService } from '../../services/delivery.service'
 import { TOPICS } from '../../constants/topics'
 import { formatTime } from '../../utils/formatters'
 import { Edit, Newspaper, Tag, Mail, Calendar } from 'lucide-react'
@@ -16,39 +19,47 @@ export const Dashboard = () => {
   const navigate = useNavigate()
   const [sources, setSources] = useState<Source[]>([])
   const [topics, setTopics] = useState<string[]>([])
+  const [allTopics, setAllTopics] = useState<Array<{ slug: string; name: string }>>([])
   const [delivery, setDelivery] = useState<DeliveryConfig | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const loadData = async () => {
-      // TEMPORAL: Datos mock para desarrollo sin backend
       try {
-        // const [sourcesData, topicsData, deliveryData] = await Promise.all([
-        //   sourcesService.getUserSources(),
-        //   topicsService.getUserTopics(),
-        //   deliveryService.getConfig(),
-        // ])
+        const [sourcesData, topicsData, allTopicsData, deliveryData] = await Promise.all([
+          sourcesService.getUserSources(),
+          topicsService.getUserTopics(),
+          topicsService.getTopics().catch(() => []), // Cargar todos los tópicos para obtener nombres
+          deliveryService.getConfig().catch(() => null), // Si falla, usar null
+        ])
         
-        // Datos mock para desarrollo
-        const mockSources: Source[] = [
-          { id: '1', name: 'El País', url: 'https://elpais.com/rss', description: 'Noticias de España' },
-          { id: '2', name: 'BBC News', url: 'https://bbc.com/rss', description: 'Noticias internacionales' },
-          { id: '3', name: 'TechCrunch', url: 'https://techcrunch.com/rss', description: 'Tecnología y startups' },
-        ]
-        const mockTopics = ['ai', 'web-dev', 'startups', 'cybersecurity']
-        const mockDelivery: DeliveryConfig = {
-          frequency: 'weekly',
-          days: [1, 3, 5],
-          time: '08:00',
-          newsLimit: 10,
-          template: 'minimalist',
-        }
-        
-        setSources(mockSources)
-        setTopics(mockTopics)
-        setDelivery(mockDelivery)
+        setSources(sourcesData.sources || [])
+        setTopics(topicsData || [])
+        // Guardar todos los tópicos con sus nombres para poder buscarlos por slug
+        setAllTopics(allTopicsData.map((t) => ({ slug: t.slug, name: t.name })))
+        setDelivery(deliveryData)
       } catch (error) {
+        console.error('Error loading dashboard data:', error)
         toast.error('Error al cargar la configuración')
+        // Aún así, intentar cargar lo que se pueda
+        try {
+          const sourcesData = await sourcesService.getUserSources()
+          setSources(sourcesData.sources || [])
+        } catch (e) {
+          console.error('Error loading sources:', e)
+        }
+        try {
+          const topicsData = await topicsService.getUserTopics()
+          setTopics(topicsData || [])
+        } catch (e) {
+          console.error('Error loading topics:', e)
+        }
+        try {
+          const allTopicsData = await topicsService.getTopics()
+          setAllTopics(allTopicsData.map((t) => ({ slug: t.slug, name: t.name })))
+        } catch (e) {
+          console.error('Error loading all topics:', e)
+        }
       } finally {
         setLoading(false)
       }
@@ -56,12 +67,19 @@ export const Dashboard = () => {
     loadData()
   }, [])
 
-  const getTopicName = (topicId: string): string => {
+  const getTopicName = (topicSlug: string): string => {
+    // Primero buscar en los tópicos cargados del backend
+    const topic = allTopics.find((t) => t.slug === topicSlug)
+    if (topic) return topic.name
+    
+    // Fallback: buscar en la constante TOPICS (por compatibilidad)
     for (const category of TOPICS) {
-      const topic = category.children.find((t) => t.id === topicId)
-      if (topic) return topic.name
+      const topicFromConst = category.children.find((t) => t.id === topicSlug)
+      if (topicFromConst) return topicFromConst.name
     }
-    return topicId
+    
+    // Si no se encuentra, retornar el slug formateado
+    return topicSlug.replace(/-/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
   }
 
   const getNextDeliveryDate = (): string => {

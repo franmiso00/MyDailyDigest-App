@@ -9,11 +9,12 @@ describe('n8n Endpoints', () => {
 
   beforeAll(async () => {
     // Crear usuario de prueba
+    // Nota: Usamos Clerk para autenticación, así que no necesitamos password ni emailVerified
     testUser = await prisma.user.create({
       data: {
+        clerkId: 'test_clerk_id_' + Date.now(), // ID único para pruebas
         email: 'test@example.com',
-        password: 'hashedpassword',
-        emailVerified: true,
+        language: 'es',
       },
     });
 

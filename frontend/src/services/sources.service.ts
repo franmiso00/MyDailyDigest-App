@@ -19,19 +19,20 @@ export interface SourceCatalog {
 }
 
 export const sourcesService = {
-  getCatalog: async (): Promise<SourceCatalog[]> => {
-    const response = await api.get<SourceCatalog[]>('/sources/catalog')
+  getCatalog: async (): Promise<{ sources: SourceCatalog[] }> => {
+    const response = await api.get<{ sources: SourceCatalog[] }>('/sources/catalog')
     return response.data
   },
 
-  getUserSources: async (): Promise<Source[]> => {
-    const response = await api.get<Source[]>('/sources/user')
+  getUserSources: async (): Promise<{ sources: Source[] }> => {
+    const response = await api.get<{ sources: Source[] }>('/sources/user')
     return response.data
   },
 
-  addSource: async (source: { url: string; name?: string }): Promise<Source> => {
-    const response = await api.post<Source>('/sources', source)
-    return response.data
+  addSource: async (source: { sourceId?: string; url?: string; name?: string }): Promise<Source> => {
+    const response = await api.post<{ source: Source }>('/sources', source)
+    // El backend retorna { source: {...} }
+    return response.data.source
   },
 
   removeSource: async (id: string): Promise<void> => {
@@ -41,6 +42,15 @@ export const sourcesService = {
   validateRSS: async (url: string): Promise<{ valid: boolean; title?: string }> => {
     const response = await api.post<{ valid: boolean; title?: string }>('/sources/validate', { url })
     return response.data
+  },
+
+  getSuggestions: async (selectedIds: string[]): Promise<SourceCatalog[]> => {
+    const params = new URLSearchParams()
+    selectedIds.forEach((id) => params.append('selected', id))
+    const response = await api.get<{ suggestions: SourceCatalog[] }>(
+      `/sources/suggestions?${params.toString()}`
+    )
+    return response.data.suggestions
   },
 }
 

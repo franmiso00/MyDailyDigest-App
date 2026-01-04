@@ -11,7 +11,7 @@ exports.getProfile = async (req, res) => {
       select: {
         id: true,
         email: true,
-        emailVerified: true,
+        language: true,
         createdAt: true,
       },
     });
@@ -24,6 +24,58 @@ exports.getProfile = async (req, res) => {
   } catch (error) {
     logger.error('Error getting profile', { error: error.message, userId: req.user.id });
     res.status(500).json({ error: 'Error al obtener perfil' });
+  }
+};
+
+/**
+ * Actualizar perfil del usuario
+ */
+exports.updateProfile = async (req, res) => {
+  try {
+    const { email, language } = req.body;
+
+    // Validaciones
+    const validLanguages = ['es', 'en', 'fr', 'de', 'it', 'pt', 'ca', 'eu', 'gl'];
+    if (language && !validLanguages.includes(language)) {
+      return res.status(400).json({ 
+        error: `Idioma inválido. Idiomas válidos: ${validLanguages.join(', ')}` 
+      });
+    }
+
+    // Construir objeto de actualización
+    const updateData = {};
+    if (email) {
+      // Verificar que el email no esté en uso por otro usuario
+      const existingUser = await prisma.user.findUnique({
+        where: { email },
+      });
+      if (existingUser && existingUser.id !== req.user.id) {
+        return res.status(400).json({ error: 'El email ya está en uso' });
+      }
+      updateData.email = email;
+    }
+    if (language) {
+      updateData.language = language;
+    }
+
+    // Actualizar usuario
+    const user = await prisma.user.update({
+      where: { id: req.user.id },
+      data: updateData,
+      select: {
+        id: true,
+        email: true,
+        language: true,
+        createdAt: true,
+      },
+    });
+
+    logger.info('Profile updated', { userId: req.user.id });
+
+    res.json(user);
+  } catch (error) {
+    logger.error('Error updating profile', { error: error.message, userId: req.user.id });
+    res.status(500).json({ error: 'Error al actualizar perfil' });
   }
 };
 

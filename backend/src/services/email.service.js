@@ -1,34 +1,27 @@
-const nodemailer = require('nodemailer');
+const fetch = require('node-fetch');
 const config = require('../config/env');
 const logger = require('../utils/logger');
 
-let transporter = null;
-
-// Inicializar transporter solo si hay configuración SMTP
-if (config.smtp.host && config.smtp.user && config.smtp.password) {
-  transporter = nodemailer.createTransport({
-    host: config.smtp.host,
-    port: parseInt(config.smtp.port, 10) || 587,
-    secure: false,
-    auth: {
-      user: config.smtp.user,
-      pass: config.smtp.password,
-    },
-  });
-} else {
-  logger.warn('SMTP not configured. Email service will log instead of sending.');
-}
-
 /**
- * Envía email de verificación
+ * Envía email de verificación usando n8n webhook
  */
 async function sendVerificationEmail(email, verificationToken) {
   const verificationUrl = `${config.frontendUrl}/verify-email?token=${verificationToken}`;
 
-  const mailOptions = {
-    from: config.smtp.fromEmail || 'noreply@mydailydigest.com',
+  if (!config.n8nTransactionalWebhookUrl) {
+    logger.warn('N8N transactional webhook URL not configured. Email would be sent:', {
+      to: email,
+      subject: 'Verifica tu email - MyDailyDigest',
+      verificationUrl,
+    });
+    return;
+  }
+
+  const emailData = {
+    emailType: 'verification',
     to: email,
     subject: 'Verifica tu email - MyDailyDigest',
+    verificationUrl,
     html: `
       <!DOCTYPE html>
       <html>
@@ -58,20 +51,23 @@ async function sendVerificationEmail(email, verificationToken) {
     text: `Verifica tu email visitando: ${verificationUrl}`,
   };
 
-  if (!transporter) {
-    logger.info('Email would be sent (SMTP not configured):', {
-      to: email,
-      subject: mailOptions.subject,
-      verificationUrl,
-    });
-    return;
-  }
-
   try {
-    await transporter.sendMail(mailOptions);
-    logger.info('Verification email sent', { to: email });
+    const response = await fetch(config.n8nTransactionalWebhookUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(emailData),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`n8n webhook returned ${response.status}: ${errorText}`);
+    }
+
+    logger.info('Verification email sent via n8n', { to: email });
   } catch (error) {
-    logger.error('Error sending verification email', { error: error.message, to: email });
+    logger.error('Error sending verification email via n8n', { error: error.message, to: email });
     throw error;
   }
 }

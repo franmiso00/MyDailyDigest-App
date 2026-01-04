@@ -31,7 +31,17 @@ const updatePreferencesValidation = [
     .withMessage('Plantilla inválida'),
 ];
 
+// Validaciones para actualizar perfil
+const updateProfileValidation = [
+  body('email').optional().isEmail().withMessage('Email inválido'),
+  body('language')
+    .optional()
+    .isIn(['es', 'en', 'fr', 'de', 'it', 'pt', 'ca', 'eu', 'gl'])
+    .withMessage('Idioma inválido'),
+];
+
 router.get('/profile', userController.getProfile);
+router.put('/profile', updateProfileValidation, validate, userController.updateProfile);
 router.get('/preferences', userController.getPreferences);
 router.put('/preferences', updatePreferencesValidation, validate, userController.updatePreferences);
 
